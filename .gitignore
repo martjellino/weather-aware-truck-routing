@@ -1,14 +1,33 @@
-# Python
+# --- Secrets & local config (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.crt
+secrets/
+.claude/settings.local.json
+
+# --- Python ---
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 .pytest_cache/
 .ruff_cache/
-backend/.env
+.coverage
+htmlcov/
+*.sqlite3
 
-# Node
+# --- Node / frontend ---
 node_modules/
 dist/
-frontend/.env.local
+*.tsbuildinfo
+.vercel/
 
+# --- OS / editors ---
 .DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
