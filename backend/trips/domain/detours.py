@@ -7,12 +7,20 @@ import math
 from collections.abc import Sequence
 from itertools import pairwise
 
+from .checkpoints import RoutePath
 from .geo import LatLng, haversine_mi
 from .grid import cell_of
 
 DETOUR_OFFSET_FRACTION = 0.12
+# Tried in order until three Route Options exist. A via-point can land on a
+# dead-end road, so a later offset is the fallback.
+DETOUR_OFFSET_FRACTIONS = (0.12, 0.20, 0.06)
 NEAR_MI = 2.0
 MAX_OVERLAP = 0.8
+# A forced detour must still be a plausible trip:
+MAX_DETOUR_TIME_RATIO = 1.5  # vs the fastest provider route
+MAX_BACKTRACK_FRACTION = 0.015  # share of its length that doubles back on itself
+MIN_BACKTRACK_ALLOWANCE_MI = 5.0
 
 
 def detour_via_points(
@@ -64,3 +72,36 @@ def _densify(points: Sequence[LatLng], step_mi: float) -> list[LatLng]:
 
 def is_distinct(candidate: Sequence[LatLng], existing_routes: Sequence[Sequence[LatLng]]) -> bool:
     return all(overlap_ratio(candidate, r) <= MAX_OVERLAP for r in existing_routes)
+
+
+def backtrack_miles(path: RoutePath, step_mi: float = 1.0, min_gap_mi: float = 5.0) -> float:
+    """Miles of the route that come back within about step_mi of a point passed
+    at least min_gap_mi earlier along it. Spurs and U-turns into a dead end
+    (the typical failure of a via-point detour) score high; normal routes ~0."""
+    deg = step_mi / 69.0
+    first_seen: dict[tuple[int, int], float] = {}
+    back = 0.0
+    mile = 0.0
+    while mile <= path.total_miles:
+        pos, _ = path.locate(mile)
+        r, c = cell_of(pos, deg)
+        if any(
+            mile - first_seen.get((r + dr, c + dc), mile) >= min_gap_mi
+            for dr in (-1, 0, 1)
+            for dc in (-1, 0, 1)
+        ):
+            back += step_mi
+        first_seen.setdefault((r, c), mile)
+        mile += step_mi
+    return back
+
+
+def is_plausible_detour(candidate: RoutePath, fastest: RoutePath) -> bool:
+    """Reject detours that are much slower than the fastest route, or that
+    double back on themselves (a via-point snapped onto a dead-end road)."""
+    if fastest.total_seconds > 0 and (
+        candidate.total_seconds > MAX_DETOUR_TIME_RATIO * fastest.total_seconds
+    ):
+        return False
+    allowance = max(MIN_BACKTRACK_ALLOWANCE_MI, MAX_BACKTRACK_FRACTION * candidate.total_miles)
+    return backtrack_miles(candidate) <= allowance

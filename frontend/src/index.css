@@ -329,6 +329,13 @@ button.icon {
   min-width: 170px;
   font-variant-numeric: tabular-nums;
 }
+.fc-note {
+  display: block;
+  min-height: 1.4em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .fc-time span {
   color: var(--muted);
   font-size: 12px;

@@ -33,6 +33,40 @@ def test_fills_to_three_routes_with_distinct_detours():
     assert routing.calls[0] is None and all(v is not None for v in routing.calls[1:])
 
 
+def test_detour_with_dead_end_spur_is_replaced_by_next_offset():
+    from trips.domain.detours import DETOUR_OFFSET_FRACTIONS, detour_via_points
+
+    from .fakes import path_route, via_route
+
+    first_offset = set(detour_via_points(DENVER, KC, DETOUR_OFFSET_FRACTIONS[0]))
+
+    class SpurRouting(FakeRouting):
+        def routes(self, origin, destination, via=None):
+            self.calls.append(via)
+            if via is None:
+                return [straight_route(DENVER, KC, summary="I-70")]
+            if via in first_offset:
+                # Out to the via-point, about 30 mi up a dead end and back, then on
+                spur_end = (via[0] + 0.45, via[1])
+                legs = [
+                    straight_route(origin, via),
+                    straight_route(via, spur_end, n=15),
+                    straight_route(spur_end, via, n=15),
+                    straight_route(via, destination),
+                ]
+                pts = list(legs[0].path.points)
+                for leg in legs[1:]:
+                    pts += list(leg.path.points[1:])
+                return [path_route(pts)]
+            return [via_route(origin, via, destination)]
+
+    routing = SpurRouting([])
+    plan = planner(routing, FakeWeather()).plan(request())
+    assert len(plan.routes) == 3
+    assert len(routing.calls) > 3  # the first offset's detours were rejected
+    assert all(v not in first_offset for v in routing.calls[-2:])
+
+
 def test_duplicate_detours_are_discarded():
     class SameRouting(FakeRouting):
         def routes(self, origin, destination, via=None):

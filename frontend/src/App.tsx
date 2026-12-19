@@ -105,6 +105,7 @@ export default function App() {
             timeZone={plan.origin_timezone}
             tripHours={selectedRoute ? selectedRoute.duration_seconds / 3600 : 0}
             status={heatmapStatus}
+            loadLb={plan.load_lb}
           />
         )}
         {loading && <div className="map-loading">Fetching routes and forecasts…</div>}

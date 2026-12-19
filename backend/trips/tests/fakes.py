@@ -29,6 +29,11 @@ def via_route(
     return ProviderRoute(RoutePath.from_legs(pts, legs, [d / mph * 3600 for d in legs]), summary)
 
 
+def path_route(pts: list[LatLng], mph: float = 50, summary="spur") -> ProviderRoute:
+    legs = [haversine_mi(p, q) for p, q in zip(pts, pts[1:], strict=False)]
+    return ProviderRoute(RoutePath.from_legs(pts, legs, [d / mph * 3600 for d in legs]), summary)
+
+
 class FakeRouting:
     def __init__(self, main: list[ProviderRoute], detours: bool = True):
         self.main = main

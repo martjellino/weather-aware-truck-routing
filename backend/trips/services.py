@@ -7,11 +7,17 @@ from __future__ import annotations
 
 import base64
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from trips.domain.checkpoints import Checkpoint, place_checkpoints
-from trips.domain.detours import detour_via_points, is_distinct
+from trips.domain.detours import (
+    DETOUR_OFFSET_FRACTIONS,
+    detour_via_points,
+    is_distinct,
+    is_plausible_detour,
+)
 from trips.domain.forecast import HourlyForecast
 from trips.domain.geo import LatLng, simplify
 from trips.domain.grid import GRID_DEG, Cell, cell_center, cell_of, corridor_cells
@@ -111,19 +117,31 @@ class TripPlanner:
         found = [(r, False) for r in self.routing.routes(origin, destination)[:ROUTE_OPTIONS]]
         if not found:
             raise NoRouteFound("No driving route between these places.")
-        if len(found) < ROUTE_OPTIONS:
-            for via in detour_via_points(origin, destination):
+        fastest = min((r for r, _ in found), key=lambda r: r.path.total_seconds)
+        for fraction in DETOUR_OFFSET_FRACTIONS:
+            if len(found) >= ROUTE_OPTIONS:
+                break
+            # Both sides of one offset in parallel: each is a separate provider call.
+            vias = detour_via_points(origin, destination, fraction)
+            with ThreadPoolExecutor(max_workers=len(vias) or 1) as pool:
+                results = list(pool.map(lambda v: self._detour(origin, destination, v), vias))
+            for cand in results:
                 if len(found) >= ROUTE_OPTIONS:
                     break
-                try:
-                    candidates = self.routing.routes(origin, destination, via=via)
-                except ProviderError:
-                    continue  # a detour is best-effort; the main routes still stand
-                if candidates and is_distinct(
-                    candidates[0].path.points, [r.path.points for r, _ in found]
+                if (
+                    cand is not None
+                    and is_plausible_detour(cand.path, fastest.path)
+                    and is_distinct(cand.path.points, [r.path.points for r, _ in found])
                 ):
-                    found.append((candidates[0], True))
+                    found.append((cand, True))
         return found
+
+    def _detour(self, origin: LatLng, destination: LatLng, via: LatLng) -> ProviderRoute | None:
+        try:
+            candidates = self.routing.routes(origin, destination, via=via)
+        except ProviderError:
+            return None  # a detour is best-effort; the main routes still stand
+        return candidates[0] if candidates else None
 
     # Weather
 

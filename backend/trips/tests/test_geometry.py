@@ -51,3 +51,38 @@ def test_simplify_drops_collinear_points_keeps_corners():
     line = [(0.0, k / 100) for k in range(101)] + [(k / 100, 1.0) for k in range(1, 101)]
     out = simplify(line)
     assert out == [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
+
+
+def _path(points, mph=50):
+    from trips.domain.checkpoints import RoutePath
+
+    legs = [haversine_mi(a, b) for a, b in zip(points, points[1:], strict=False)]
+    return RoutePath.from_legs(points, legs, [d / mph * 3600 for d in legs])
+
+
+def test_backtrack_is_zero_for_a_straight_route_and_counts_a_spur():
+    from trips.domain.detours import backtrack_miles
+
+    straight = _path([(40.0, -100.0 + k * 0.05) for k in range(41)])  # about 106 mi
+    assert backtrack_miles(straight) == 0
+    # Same route with a 20 mi dead-end spur north and back in the middle
+    mid = (40.0, -99.0)
+    spur = [(40.0 + k * 0.03, -99.0) for k in range(1, 11)]  # about 20 mi north
+    spurred = _path(
+        [(40.0, -100.0 + k * 0.05) for k in range(21)]
+        + spur
+        + spur[-2::-1]
+        + [mid]
+        + [(40.0, -99.0 + k * 0.05) for k in range(1, 21)]
+    )
+    assert 15 <= backtrack_miles(spurred) <= 25
+
+
+def test_plausible_detour_limits_time_and_backtracking():
+    from trips.domain.detours import is_plausible_detour
+
+    fast = _path([(40.0, -100.0), (40.0, -98.0)], mph=60)
+    ok = _path([(40.0, -100.0), (40.3, -99.0), (40.0, -98.0)], mph=55)
+    slow = _path([(40.0, -100.0), (40.3, -99.0), (40.0, -98.0)], mph=30)
+    assert is_plausible_detour(ok, fast)
+    assert not is_plausible_detour(slow, fast)

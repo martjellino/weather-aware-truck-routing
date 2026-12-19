@@ -26,6 +26,7 @@ interface Props {
   timeZone: string
   tripHours: number // duration of the selected route, shown on the track
   status: 'idle' | 'loading' | 'ready' | 'error'
+  loadLb: number
 }
 
 export function ForecastControls(p: Props) {
@@ -104,12 +105,12 @@ export function ForecastControls(p: Props) {
         {p.status === 'loading' && <span className="muted">Loading forecast grid…</span>}
         {p.status === 'error' && <span className="field-error">Heatmap unavailable</span>}
       </div>
-      {p.layer !== 'level' && (
-        <small className="muted">
-          {p.layer === 'wind' ? 'Sustained wind, before load rules.' : 'Hourly rate.'} Coloured with the same
-          thresholds as the risk table.
-        </small>
-      )}
+      {/* Always rendered, so switching layers never shifts the controls. */}
+      <small className="muted fc-note">
+        {p.layer === 'level'
+          ? `Checkpoint risk at each hour, including load rules for ${p.loadLb.toLocaleString('en-US')} lb.`
+          : `${p.layer === 'wind' ? 'Sustained wind, before load rules.' : 'Hourly rate.'} Coloured with the same thresholds as the risk table.`}
+      </small>
     </div>
   )
 }
