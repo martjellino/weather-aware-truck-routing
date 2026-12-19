@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from trips.domain.grid import corridor_cells
 from trips.domain.risk import RiskLevel as R
 from trips.domain.risk import WeatherSample
 from trips.providers.base import Place
@@ -152,7 +153,7 @@ def test_heatmap_frames_follow_departure_and_load():
         return WeatherSample(50, 60, 0.3, 0) if t == storm_at else CALM
 
     p = planner(FakeRouting([straight_route(DENVER, KC)]), FakeWeather(wx))
-    h = p.heatmap([[DENVER, KC]], req.departure, load_lb=35_000)
+    h = p.heatmap(corridor_cells([[DENVER, KC]]), req.departure, load_lb=35_000)
     n = len(h.cells)
     level = base64.b64decode(h.level)
     rain = base64.b64decode(h.rain_hundredths)

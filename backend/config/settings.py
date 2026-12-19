@@ -15,9 +15,15 @@ environ.Env.read_env(BASE_DIR / ".env")
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-insecure-key")
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
-# Render sets this to the service's public hostname.
-if RENDER_HOST := env("RENDER_EXTERNAL_HOSTNAME", default=""):
-    ALLOWED_HOSTS.append(RENDER_HOST)
+# Hosting platforms announce the service's public hostnames: Vercel, Render.
+for _host_var in (
+    "VERCEL_PROJECT_PRODUCTION_URL",
+    "VERCEL_BRANCH_URL",
+    "VERCEL_URL",
+    "RENDER_EXTERNAL_HOSTNAME",
+):
+    if _host := env(_host_var, default=""):
+        ALLOWED_HOSTS.append(_host)
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
 INSTALLED_APPS = ["corsheaders", "rest_framework", "trips"]
@@ -75,7 +81,8 @@ REST_FRAMEWORK = {
 
 MAPBOX_TOKEN = env("MAPBOX_TOKEN", default="")
 WEATHER_CACHE_TTL = env.int("WEATHER_CACHE_TTL", default=3600)
-TRIP_CACHE_TTL = env.int("TRIP_CACHE_TTL", default=3600)
+# How long a trip_id stays valid for its heatmap request.
+TRIP_TOKEN_MAX_AGE = env.int("TRIP_TOKEN_MAX_AGE", default=3600)
 MAX_DEPARTURE_DAYS = 5
 
 LOGGING = {

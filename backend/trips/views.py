@@ -2,26 +2,20 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import uuid
-from datetime import datetime
 
-from django.conf import settings
 from django.core.cache import cache
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from trips import wiring
+from trips import tokens, wiring
+from trips.domain.grid import corridor_cells
 from trips.providers.base import ProviderError
 from trips.serializers import TripRequestSerializer, heatmap_payload, trip_plan_payload
 from trips.services import NoRouteFound
 
 log = logging.getLogger(__name__)
-
-
-def _trip_key(trip_id: str) -> str:
-    return f"trip:{trip_id}"
 
 
 def _error(message: str, code: int) -> Response:
@@ -45,16 +39,12 @@ class TripsView(APIView):
             log.exception("provider failure while planning")
             return _error("A routing or weather provider is unavailable. Please retry.", 502)
 
-        trip_id = uuid.uuid4().hex
-        # Keep just enough for the heatmap request that follows.
-        cache.set(
-            _trip_key(trip_id),
-            {
-                "polylines": [r.polyline for r in plan.routes],
-                "departure": req.departure.isoformat(),
-                "load_lb": req.load_lb,
-            },
-            timeout=settings.TRIP_CACHE_TTL,
+        trip_id = tokens.encode(
+            tokens.TripToken(
+                cells=corridor_cells([r.polyline for r in plan.routes]),
+                departure=req.departure,
+                load_lb=req.load_lb,
+            )
         )
         return Response(
             trip_plan_payload(plan, trip_id, ser.validated_data["origin_timezone"]),
@@ -68,13 +58,12 @@ class HeatmapView(APIView):
     throttle_scope = "trips"
 
     def get(self, request: Request, trip_id: str) -> Response:
-        trip = cache.get(_trip_key(trip_id))
-        if trip is None:
+        try:
+            trip = tokens.decode(trip_id)
+        except tokens.InvalidTripToken:
             return _error("Trip not found or expired; plan it again.", 404)
         try:
-            heatmap = wiring.get_planner().heatmap(
-                trip["polylines"], datetime.fromisoformat(trip["departure"]), trip["load_lb"]
-            )
+            heatmap = wiring.get_planner().heatmap(trip.cells, trip.departure, trip.load_lb)
         except ProviderError:
             log.exception("provider failure while building heatmap")
             return _error("The weather provider is unavailable. Please retry.", 502)

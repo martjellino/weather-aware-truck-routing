@@ -98,6 +98,23 @@ def test_unknown_trip_heatmap_404():
     assert APIClient().get("/api/trips/nope/heatmap").status_code == 404
 
 
+def test_heatmap_needs_no_server_state(settings):
+    """A different instance (empty cache) can serve the heatmap from the trip_id alone."""
+    from django.core.cache import cache
+
+    client = APIClient()
+    trip_id = client.post("/api/trips", body(), format="json").json()["trip_id"]
+    cache.clear()
+    assert client.get(f"/api/trips/{trip_id}/heatmap").status_code == 200
+
+
+def test_expired_trip_heatmap_404(settings):
+    client = APIClient()
+    trip_id = client.post("/api/trips", body(), format="json").json()["trip_id"]
+    settings.TRIP_TOKEN_MAX_AGE = -1
+    assert client.get(f"/api/trips/{trip_id}/heatmap").status_code == 404
+
+
 def test_geocode_proxy():
     client = APIClient()
     assert client.get("/api/geocode?q=de").json() == {"results": []}

@@ -1,6 +1,7 @@
 # Render Blueprint: the Django API (Docker) + a Redis-compatible Key Value cache.
 # On creation Render asks for MAPBOX_TOKEN and CORS_ALLOWED_ORIGINS (the Vercel URL).
 # The service's own hostname is allowed automatically (RENDER_EXTERNAL_HOSTNAME).
+# The primary deployment is Vercel (see README); this is the container alternative.
 services:
   - type: web
     name: truck-routing-api

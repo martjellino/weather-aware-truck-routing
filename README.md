@@ -2,7 +2,7 @@
 
 A React + Django app that helps a truck driver pick the safest of three routes. For each route it forecasts the weather the truck will meet at every checkpoint, at the time the truck gets there, and applies the load rules for the truck's weight.
 
-- **Live app:** _TBD (Vercel)_ · **API:** _TBD (Render)_
+- **Live app:** _TBD (Vercel)_ · **API:** _TBD (Vercel)_
 - **Walkthrough:** _TBD (Loom)_
 
 Domain vocabulary (Checkpoint, Checkpoint Segment, Risk Miles and so on) is defined in [`CONTEXT.md`](CONTEXT.md). Key decisions are recorded in [`docs/adr/`](docs/adr).
@@ -53,7 +53,7 @@ Ties that survive every key keep the provider's order. If *every* route crosses 
 
 ```
 frontend/  Vite + React + TypeScript, MapLibre GL + deck.gl
-backend/   Django + DRF, stateless (cache only, no database)
+backend/   Django + DRF, stateless (no database; the cache is optional)
   trips/domain/      pure Python, no Django or HTTP: risk, checkpoints, forecast, ranking, grid, detours
   trips/providers/   Mapbox (routing, geocoding), Open-Meteo (weather), cache wrapper
   trips/services.py  TripPlanner: routes → checkpoints → weather at ETA → risk → recommendation
@@ -62,7 +62,7 @@ backend/   Django + DRF, stateless (cache only, no database)
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/trips` | Plan a trip. Returns routes, checkpoints, risk, ranking, warnings and a `trip_id`. |
+| `POST /api/trips` | Plan a trip. Returns routes, checkpoints, risk, ranking, warnings and a `trip_id`: a signed token holding the corridor cells, departure and load, so any instance can serve the heatmap without shared state. It expires after 1 h. |
 | `GET /api/trips/<id>/heatmap` | 0–48 h grid for the trip's corridor, fetched after the routes so they appear first. |
 | `GET /api/geocode?q=` | US address autocomplete, proxied so the Mapbox token never reaches the browser. |
 | `GET /api/health` | Liveness check. |
@@ -110,14 +110,19 @@ cd frontend && pnpm test && pnpm lint && pnpm typecheck
 
 ## Deployment
 
-- **API → Render.** Use [`render.yaml`](render.yaml), which sets up the Docker service plus a Key Value (Redis) cache. Set `MAPBOX_TOKEN`, `DJANGO_ALLOWED_HOSTS` (the API host) and `CORS_ALLOWED_ORIGINS` (the frontend origin). The free plan sleeps when idle, so the blueprint uses `starter`.
-- **Web → Vercel.** Set the root directory to `frontend` and `VITE_API_URL` to the API origin. `vercel.json` sets long-term caching for hashed assets.
+Both halves run on Vercel as two projects from this repo:
+
+- **API:** root directory `backend`. Vercel detects Django from `manage.py` and serves `config.wsgi` as a Python 3.13 function, installing from `uv.lock`. Because the API keeps no state between requests, serverless instances need nothing shared; without `REDIS_URL`, each instance caches weather in its own memory. Vercel's hostnames are added to `ALLOWED_HOSTS` automatically.
+- **Web:** root directory `frontend`, with `VITE_API_URL` set to the API origin. `vercel.json` sets long-term caching for hashed assets.
+
+The [`Dockerfile`](backend/Dockerfile) (gunicorn) and [`render.yaml`](render.yaml) are an alternative for a long-running container with Redis. Note that Render now asks for a card even for its free plan.
 
 | Variable | Where | Notes |
 |---|---|---|
 | `MAPBOX_TOKEN` | API | Directions + Geocoding |
-| `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | API | |
-| `REDIS_URL` | API | Optional. Falls back to an in-process cache, which is not shared between workers. |
+| `DJANGO_SECRET_KEY` | API | Also signs `trip_id`s, so it must be the same on every instance. |
+| `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | API | Hosts beyond the platform's own; the web app's origin. |
+| `REDIS_URL` | API | Optional. Without it, each instance caches in its own memory. |
 | `THROTTLE_TRIPS`, `THROTTLE_GEOCODE` | API | Per-IP rate limits. Defaults are `20/min` and `120/min`. |
 | `VITE_API_URL` | Web | Production only |
 

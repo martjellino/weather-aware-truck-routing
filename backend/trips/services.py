@@ -20,7 +20,7 @@ from trips.domain.detours import (
 )
 from trips.domain.forecast import HourlyForecast
 from trips.domain.geo import LatLng, simplify
-from trips.domain.grid import GRID_DEG, Cell, cell_center, cell_of, corridor_cells
+from trips.domain.grid import GRID_DEG, Cell, cell_center, cell_of
 from trips.domain.ranking import Recommendation, RouteSummary, ScoredSegment, recommend, summarize
 from trips.domain.risk import CheckpointRisk, WeatherSample, classify
 from trips.providers.base import (
@@ -210,10 +210,8 @@ class TripPlanner:
 
     # Heatmap
 
-    def heatmap(
-        self, polylines: Sequence[Sequence[LatLng]], departure: datetime, load_lb: float
-    ) -> Heatmap:
-        cells = corridor_cells(polylines)
+    def heatmap(self, cells: Sequence[Cell], departure: datetime, load_lb: float) -> Heatmap:
+        cells = list(cells)
         forecasts = self._forecasts_by_cell(cells, departure)
         n, frames = len(cells), HEATMAP_HOURS + 1
         level = bytearray([NO_DATA]) * (n * frames)
