@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api/client'
 import type { TripPlan, TripRequest } from './api/types'
 import { ForecastControls } from './components/ForecastControls'
@@ -23,6 +23,27 @@ export default function App() {
   const [playing, setPlaying] = useState(false)
 
   const inflight = useRef<AbortController | null>(null)
+
+  // The API may be asleep on free hosting (about a minute to wake). Ping it on
+  // load so it wakes while the driver fills in the form, and say so if it's slow.
+  const [serverWaking, setServerWaking] = useState(false)
+  useEffect(() => {
+    let done = false
+    const slow = window.setTimeout(() => !done && setServerWaking(true), 2500)
+    const ping = (attempt: number): void => {
+      api
+        .health()
+        .then(() => {
+          done = true
+          setServerWaking(false)
+        })
+        .catch(() => {
+          if (attempt < 6) window.setTimeout(() => ping(attempt + 1), 10_000)
+        })
+    }
+    ping(0)
+    return () => window.clearTimeout(slow)
+  }, [])
 
   const submit = useCallback(async (req: TripRequest) => {
     inflight.current?.abort()
@@ -63,6 +84,11 @@ export default function App() {
           <h1>Weather-Aware Truck Routing</h1>
           <p className="muted">Compare three routes by the weather your truck will meet at each checkpoint.</p>
         </header>
+        {serverWaking && (
+          <div className="alert warn" role="status">
+            Waking up the server (free hosting). The first request can take up to a minute.
+          </div>
+        )}
         <TripForm loading={loading} onSubmit={submit} />
         {error && (
           <div className="alert error" role="alert">

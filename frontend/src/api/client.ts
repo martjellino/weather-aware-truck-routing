@@ -40,6 +40,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  health: (signal?: AbortSignal) => request<{ ok: boolean }>('/api/health', { signal }),
   planTrip: (req: TripRequest, signal?: AbortSignal) =>
     request<TripPlan>('/api/trips', { method: 'POST', body: JSON.stringify(req), signal }),
   heatmap: (tripId: string, signal?: AbortSignal) =>

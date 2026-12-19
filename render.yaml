@@ -1,11 +1,14 @@
 # Render Blueprint: the Django API (Docker) + a Redis-compatible Key Value cache.
-# Set MAPBOX_TOKEN, DJANGO_ALLOWED_HOSTS and CORS_ALLOWED_ORIGINS in the dashboard.
+# On creation Render asks for MAPBOX_TOKEN and CORS_ALLOWED_ORIGINS (the Vercel URL).
+# The service's own hostname is allowed automatically (RENDER_EXTERNAL_HOSTNAME).
 services:
   - type: web
     name: truck-routing-api
     runtime: docker
     rootDir: backend
-    plan: starter # the free plan sleeps after idle; a cold start ruins first impressions
+    # Free instances sleep after 15 min idle (about 1 min cold start). The web app
+    # pings /api/health on load to wake it early. Use a paid plan for always-on.
+    plan: free
     healthCheckPath: /api/health
     envVars:
       - key: DJANGO_SECRET_KEY
@@ -14,8 +17,8 @@ services:
         value: "false"
       - key: MAPBOX_TOKEN
         sync: false
-      - key: DJANGO_ALLOWED_HOSTS
-        sync: false
+      - key: WEB_CONCURRENCY
+        value: "1" # 512 MB on the free plan
       - key: CORS_ALLOWED_ORIGINS
         sync: false
       - key: REDIS_URL

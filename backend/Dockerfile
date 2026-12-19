@@ -11,4 +11,4 @@ COPY . .
 ENV PATH="/app/.venv/bin:$PATH" PORT=8000
 EXPOSE 8000
 # Threads, not just processes: each request waits on routing and weather I/O.
-CMD gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 90
+CMD gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers ${WEB_CONCURRENCY:-2} --threads 4 --timeout 90
