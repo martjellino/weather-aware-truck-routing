@@ -93,7 +93,8 @@ class MapboxGeocoder:
             "country": "us",
             "autocomplete": "true",
             "limit": "6",
-            "types": "address,place,locality,postcode,poi",
+            # Geocoding v6 has no "poi" type (it answers 422 VALIDATION_ERROR).
+            "types": "address,street,place,locality,postcode",
         }
         try:
             resp = self.client.get(GEOCODE_URL, params=params)

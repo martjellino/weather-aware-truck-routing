@@ -119,3 +119,38 @@ def test_cached_weather_only_fetches_misses():
     assert first[1] is None and second[1] is None  # a cached "no forecast" stays None
     assert third[0] is not None
     assert inner.calls == [[(-1.0, 1.0), (1.0, 1.0)], [(2.0, 2.0)], [(1.0, 1.0)]]
+
+
+@respx.mock
+def test_geocoder_requests_only_types_v6_accepts():
+    from trips.providers.mapbox import GEOCODE_URL, MapboxGeocoder
+
+    route = respx.get(GEOCODE_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "features": [
+                    {
+                        "geometry": {"coordinates": [-104.98, 39.74]},
+                        "properties": {"full_address": "Denver, Colorado, United States"},
+                    }
+                ]
+            },
+        )
+    )
+    places = MapboxGeocoder("t").suggest("Denver")
+    assert places[0].position == (39.74, -104.98)
+    v6_types = {
+        "country",
+        "region",
+        "postcode",
+        "district",
+        "place",
+        "locality",
+        "neighborhood",
+        "street",
+        "block",
+        "address",
+        "secondary_address",
+    }
+    assert set(route.calls[0].request.url.params["types"].split(",")) <= v6_types

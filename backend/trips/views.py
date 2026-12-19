@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 import uuid
 from datetime import datetime
@@ -89,7 +90,7 @@ class GeocodeView(APIView):
         q = (request.query_params.get("q") or "").strip()
         if len(q) < 3:
             return Response({"results": []})
-        key = f"geo:{q.lower()[:200]}"
+        key = "geo:" + hashlib.sha256(q.lower()[:200].encode()).hexdigest()[:32]
         results = cache.get(key)
         if results is None:
             try:
