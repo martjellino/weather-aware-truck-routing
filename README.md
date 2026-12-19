@@ -2,7 +2,7 @@
 
 A React + Django app that helps a truck driver pick the safest of three routes. For each route it forecasts the weather the truck will meet at every checkpoint, at the time the truck gets there, and applies the load rules for the truck's weight.
 
-- **Live app:** _TBD (Vercel)_ · **API:** _TBD (Vercel)_
+- **Live app:** https://weather-aware-truck-routing-henna-delta.vercel.app · **API:** https://truck-routing-api-opal.vercel.app/api/health
 - **Walkthrough:** _TBD (Loom)_
 
 Domain vocabulary (Checkpoint, Checkpoint Segment, Risk Miles and so on) is defined in [`CONTEXT.md`](CONTEXT.md). Key decisions are recorded in [`docs/adr/`](docs/adr).
